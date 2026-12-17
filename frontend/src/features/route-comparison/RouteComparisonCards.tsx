@@ -31,12 +31,13 @@ export function RouteComparisonCards({
 }: RouteComparisonCardsProps) {
   return (
     <section aria-label="Route comparison">
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-slate-900">
-          Route Alternatives ({routes.length})
-        </h3>
-        <span className="text-xs text-slate-500">
-          Priority: Severe mi → High mi → Avg risk → Duration
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="text-base font-bold text-slate-900">Compare routes</h3>
+          <p className="mt-0.5 text-xs text-slate-500">{routes.length} alternatives ranked by weather risk and travel time</p>
+        </div>
+        <span className="text-xs text-slate-500" title="Fewest severe miles, then high-risk miles, average risk, and duration">
+          Safety ranking <span aria-hidden="true">ⓘ</span>
         </span>
       </div>
 
@@ -148,7 +149,7 @@ export function RouteComparisonCards({
                   </div>
                 </div>
 
-                <div className="mt-3 grid grid-cols-3 gap-1.5 text-xs">
+                <div className="mt-3 grid grid-cols-2 gap-1.5 text-xs sm:grid-cols-4">
                   <div className="rounded-md border border-slate-100 px-2 py-1.5">
                     <span className="block text-[10px] text-slate-500">Severe mi</span>
                     <p
@@ -179,6 +180,12 @@ export function RouteComparisonCards({
                       {s.moderate_risk_miles.toFixed(1)}
                     </p>
                   </div>
+                  <div className="rounded-md border border-slate-100 px-2 py-1.5">
+                    <span className="block text-[10px] text-slate-500">Unknown mi</span>
+                    <p className={`font-bold tabular-nums ${s.unknown_miles > 0 ? "text-slate-600" : "text-slate-900"}`}>
+                      {s.unknown_miles.toFixed(1)}
+                    </p>
+                  </div>
                 </div>
 
                 {/* Forecast coverage transparency bar */}
@@ -201,9 +208,14 @@ export function RouteComparisonCards({
                 </div>
               </div>
 
-              <p className="mt-3 border-t border-slate-100 pt-2.5 text-xs leading-relaxed text-slate-600">
-                {route.recommendation_reason}
-              </p>
+              <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-2.5">
+                <p className="line-clamp-2 text-xs leading-relaxed text-slate-600">
+                  {route.recommendation_reason}
+                </p>
+                <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${isSelected ? "bg-spotter-900 text-white" : "bg-slate-100 text-slate-700"}`}>
+                  {isSelected ? "Viewing details" : "View details"}
+                </span>
+              </div>
             </button>
           );
         })}

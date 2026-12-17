@@ -18,5 +18,6 @@ This project includes a [render.yaml](./render.yaml) Infrastructure-as-Code Blue
 - `GET https://<backend>/api/health/` returns `{"status": "ok", "database": "connected"}`.
 - Homepage loads cleanly without console or CORS errors.
 - Submitting `Chicago, IL` → `Detroit, MI` returns 3 real highway routes, checkpoints, ETAs, and weather forecasts.
-- Clicking route cards updates the map highlight and checkpoint table.
+- The Leaflet map loads real OpenStreetMap road tiles (CARTO fallback) with visible attribution and no frontend map key.
+- Selecting each route card highlights its complete geometry, fits the map to that route, and updates only that route's weather checkpoints, risk mileage, and load warnings.
 - Scrubbing the 0–48h slider updates the corridor heatmap intensity and peak weather stats.

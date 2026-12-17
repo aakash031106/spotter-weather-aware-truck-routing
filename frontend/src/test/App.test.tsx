@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import L from "leaflet";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import * as api from "../services/api";
@@ -308,6 +309,8 @@ function renderApp() {
 describe("Spotter Weather-Aware Truck Routing UI", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.mocked(L.map).mockClear();
+    vi.mocked(L.tileLayer).mockClear();
     vi.spyOn(api, "checkHealth").mockResolvedValue({ status: "ok", database: "connected" });
     vi.spyOn(api, "fetchRouteHistory").mockResolvedValue([]);
   });
@@ -320,7 +323,7 @@ describe("Spotter Weather-Aware Truck Routing UI", () => {
     const destInput = screen.getByLabelText("Destination");
     await user.clear(destInput);
     await user.type(destInput, "Chicago, IL");
-    await user.click(screen.getByRole("button", { name: /Analyze Safest Routes/i }));
+    await user.click(screen.getByRole("button", { name: /Find Safest Routes/i }));
 
     expect(await screen.findByText(/Destination must differ from origin/i)).toBeInTheDocument();
     expect(planSpy).not.toHaveBeenCalled();
@@ -331,20 +334,41 @@ describe("Spotter Weather-Aware Truck Routing UI", () => {
     const user = userEvent.setup();
     renderApp();
 
-    await user.click(screen.getByRole("button", { name: /Analyze Safest Routes/i }));
+    await user.click(screen.getByRole("button", { name: /Find Safest Routes/i }));
 
     expect(await screen.findByText(/Route 1 \(I-94 E\) Recommended/i)).toBeInTheDocument();
     expect(screen.getByLabelText("Executive route summary")).toBeInTheDocument();
-    expect(screen.getByText(/Route Alternatives \(3\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Compare routes/i)).toBeInTheDocument();
     expect(screen.getByText(/Via-Waypoint/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Route details.*Route 1 \(I-94 E\)/i })).toBeInTheDocument();
+
+    const route3Card = screen.getByRole("button", { name: /Route 3 \(US-12 E\)/i });
+    await user.click(route3Card);
+    expect(
+      await screen.findByRole("heading", { name: /Route details.*Route 3 \(US-12 E\)/i })
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("region", { name: "Route checkpoint details" }))
+        .getAllByText("310.0 mi").length
+    ).toBeGreaterThan(0);
 
     // Select Route 2 card and confirm checkpoint table switches to Route 2
     const route2Card = screen.getByRole("button", { name: /Route 2 \(I-80 E\)/i });
     await user.click(route2Card);
     expect(
-      await screen.findByText(/Checkpoint Weather & ETA Log — Route 2 \(I-80 E\)/i)
+      await screen.findByRole("heading", { name: /Route details.*Route 2 \(I-80 E\)/i })
     ).toBeInTheDocument();
-    expect(screen.getByText(/escalates to SEVERE/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/escalates to SEVERE/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/1 load-specific safety warning/i)).toBeInTheDocument();
+    const route2Checkpoint = screen.getByRole("row", {
+      name: /Checkpoint 1, 0\.0 miles, SEVERE risk/i,
+    });
+    await user.click(route2Checkpoint);
+    expect(route2Checkpoint).toHaveAttribute("aria-selected", "true");
+
+    const mapInstance = vi.mocked(L.map).mock.results[0]?.value;
+    expect(mapInstance?.fitBounds).toHaveBeenCalledTimes(3);
+    expect(vi.mocked(L.tileLayer).mock.calls[0]?.[0]).toContain("tile.openstreetmap.org");
 
     // Scrub 48h forecast slider to +12h and switch heatmap layer to Wind
     const slider = screen.getByLabelText("48-hour forecast slider");
@@ -353,7 +377,7 @@ describe("Spotter Weather-Aware Truck Routing UI", () => {
     expect(screen.getByText("48.0 mph")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Wind" }));
-    expect(screen.getByText("Wind Intensity (mph)")).toBeInTheDocument();
+    expect(screen.getByText("Wind speed · mph")).toBeInTheDocument();
   });
 
   it("displays NO TRAVEL alert when all routes are unsafe", async () => {
@@ -361,7 +385,7 @@ describe("Spotter Weather-Aware Truck Routing UI", () => {
     const user = userEvent.setup();
     renderApp();
 
-    await user.click(screen.getByRole("button", { name: /Analyze Safest Routes/i }));
+    await user.click(screen.getByRole("button", { name: /Find Safest Routes/i }));
     await waitFor(() => {
       expect(
         screen.getByText(/No Safe Route Available — All Routes Flagged NO TRAVEL/i)
@@ -374,7 +398,7 @@ describe("Spotter Weather-Aware Truck Routing UI", () => {
     const user = userEvent.setup();
     renderApp();
 
-    await user.click(screen.getByRole("button", { name: /Analyze Safest Routes/i }));
+    await user.click(screen.getByRole("button", { name: /Find Safest Routes/i }));
     expect(await screen.findByText(/Unable to Complete Route Analysis/i)).toBeInTheDocument();
     expect(screen.getByText(/Geocoding failed/i)).toBeInTheDocument();
   });
@@ -389,7 +413,7 @@ describe("Spotter Weather-Aware Truck Routing UI", () => {
     renderApp();
 
     await user.click(screen.getByRole("button", { name: "10 mi" }));
-    await user.click(screen.getByRole("button", { name: /Analyze Safest Routes/i }));
+    await user.click(screen.getByRole("button", { name: /Find Safest Routes/i }));
 
     expect(screen.getByLabelText("Loading route analysis")).toBeInTheDocument();
     expect(planSpy).toHaveBeenCalledWith(
@@ -420,7 +444,7 @@ describe("Spotter Weather-Aware Truck Routing UI", () => {
     const user = userEvent.setup();
     renderApp();
 
-    await user.click(screen.getByRole("button", { name: /Analyze Safest Routes/i }));
+    await user.click(screen.getByRole("button", { name: /Find Safest Routes/i }));
 
     expect(
       await screen.findByText(/Provisional \(Incomplete Forecast\)/i)

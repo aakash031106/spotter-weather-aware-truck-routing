@@ -7,7 +7,7 @@ interface AppHeaderProps {
 
 export function AppHeader({ apiHealthy, onOpenRulesModal }: AppHeaderProps) {
   return (
-    <header className="sticky top-0 z-30 border-b border-spotter-800/60 bg-spotter-950 text-white shadow-sm">
+    <header className="sticky top-0 z-30 border-b border-white/10 bg-spotter-950 text-white shadow-lg shadow-slate-950/10">
       <div className="mx-auto flex max-w-[1480px] items-center justify-between px-4 py-3 sm:px-6">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-spotter-700/80 ring-1 ring-white/15">
@@ -22,9 +22,7 @@ export function AppHeader({ apiHealthy, onOpenRulesModal }: AppHeaderProps) {
                 Weather-Aware Dispatch
               </span>
             </div>
-            <p className="text-xs text-slate-300">
-              ETA-synchronized corridor risk &amp; load-safety routing
-            </p>
+            <p className="text-xs text-slate-300">Weather-aware truck routing</p>
           </div>
         </div>
 
@@ -54,7 +52,7 @@ export function AppHeader({ apiHealthy, onOpenRulesModal }: AppHeaderProps) {
           <button
             type="button"
             onClick={onOpenRulesModal}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-white/20"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
           >
             <ShieldCheck className="h-3.5 w-3.5 text-cyan-300" />
             <span>Risk &amp; Load Rules</span>

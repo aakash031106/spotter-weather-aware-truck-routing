@@ -84,13 +84,11 @@ export function RoutePlannerForm({
 
   return (
     <aside className="space-y-4">
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="mb-4 flex items-center justify-between">
           <div>
-            <h2 className="text-sm font-semibold text-slate-900">Route &amp; Load Parameters</h2>
-            <p className="text-xs text-slate-500">
-              Evaluate 3 real corridors against ETA weather
-            </p>
+            <h2 className="text-base font-bold text-slate-900">Plan a delivery</h2>
+            <p className="text-xs text-slate-500">Trip, departure and load details</p>
           </div>
           <Sparkles className="h-4 w-4 text-spotter-600" />
         </div>
@@ -167,7 +165,7 @@ export function RoutePlannerForm({
                 htmlFor="departureDate"
                 className="mb-1 block text-xs font-medium text-slate-700"
               >
-                Departure Date
+                Departure date
               </label>
               <div className="relative">
                 <Calendar className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
@@ -190,7 +188,7 @@ export function RoutePlannerForm({
                 htmlFor="departureTime"
                 className="mb-1 block text-xs font-medium text-slate-700"
               >
-                Departure Time
+                Departure time
               </label>
               <div className="relative">
                 <Clock className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
@@ -212,7 +210,7 @@ export function RoutePlannerForm({
           <div>
             <div className="mb-1 flex items-center justify-between">
               <label htmlFor="loadWeightLb" className="text-xs font-medium text-slate-700">
-                Truck Load Weight (lb)
+                Load weight (lb)
               </label>
               <span className="text-[11px] font-medium text-slate-500 tabular-nums">
                 {Number(currentWeight) > 40000
@@ -248,7 +246,7 @@ export function RoutePlannerForm({
 
           <div>
             <span className="mb-1.5 block text-xs font-medium text-slate-700">
-              Checkpoint Weather Sampling Interval
+              Weather checkpoint spacing
             </span>
             <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Checkpoint spacing">
               {([10, 25, 50] as CheckpointSpacing[]).map((val) => {
@@ -279,7 +277,7 @@ export function RoutePlannerForm({
             className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-spotter-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-spotter-800 focus:outline-none focus:ring-2 focus:ring-spotter-600 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
-            <span>{isLoading ? "Analyzing Routes & Forecasts..." : "Analyze Safest Routes"}</span>
+            <span>{isLoading ? "Finding routes…" : "Find Safest Routes"}</span>
           </button>
         </form>
       </div>
@@ -288,7 +286,7 @@ export function RoutePlannerForm({
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="mb-2.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
             <History className="h-3.5 w-3.5" />
-            <span>Recent Dispatches</span>
+            <span>Recent routes</span>
           </div>
           <div className="space-y-1.5">
             {history.slice(0, 5).map((item) => (

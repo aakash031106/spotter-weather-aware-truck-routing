@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertTriangle, Filter, ShieldAlert } from "lucide-react";
 import type { EvaluatedRoute } from "../../types/routing";
 import { RiskBadge } from "../../components/RiskBadge";
-import { formatEta } from "../../utils/formatters";
+import { formatDuration, formatEta, formatMiles } from "../../utils/formatters";
 
 interface CheckpointTableProps {
   route: EvaluatedRoute;
@@ -21,6 +21,10 @@ export function CheckpointTable({
     ? route.checkpoints.filter((cp) => cp.risk_level !== "LOW")
     : route.checkpoints;
 
+  useEffect(() => {
+    setElevatedOnly(false);
+  }, [route.id]);
+
   const s = route.risk_summary;
   const total = Math.max(s.total_distance_miles, 0.1);
   const segments = [
@@ -31,6 +35,11 @@ export function CheckpointTable({
     { label: "No Travel", miles: s.no_travel_miles, color: "bg-purple-700" },
     { label: "Unknown", miles: s.unknown_miles, color: "bg-slate-400" },
   ].filter((seg) => seg.miles > 0);
+  const loadWarnings = [...new Set(
+    route.checkpoints
+      .filter((cp) => cp.load_override_applied && cp.load_override_reason)
+      .map((cp) => cp.load_override_reason as string)
+  )];
 
   return (
     <section
@@ -40,11 +49,11 @@ export function CheckpointTable({
       <div className="border-b border-slate-200 p-4 sm:px-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="text-sm font-semibold text-slate-900">
-              Checkpoint Weather &amp; ETA Log — {route.name}
+            <h3 className="text-base font-bold text-slate-900">
+              Route details <span className="font-medium text-slate-500">· {route.name}</span>
             </h3>
             <p className="text-xs text-slate-500">
-              {route.checkpoints.length} checkpoints · {s.affected_checkpoints} elevated/unassessed ·{" "}
+              {route.checkpoints.length} weather checkpoints · {s.affected_checkpoints} elevated or unassessed ·{" "}
               {s.assessed_coverage_pct.toFixed(0)}% forecast coverage
               {s.unknown_checkpoints > 0 && (
                 <span className="text-amber-700 font-medium">
@@ -68,6 +77,34 @@ export function CheckpointTable({
             <span>{elevatedOnly ? "Showing Elevated Risks" : "Filter Elevated Only"}</span>
           </button>
         </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+          {[
+            { label: "Distance", value: formatMiles(route.distance_miles) },
+            { label: "Drive time", value: formatDuration(route.duration_minutes) },
+            { label: "Arrival", value: formatEta(route.eta_arrival_utc) },
+            { label: "Severe", value: `${s.severe_miles.toFixed(1)} mi` },
+            { label: "High", value: `${s.high_risk_miles.toFixed(1)} mi` },
+            { label: "Moderate", value: `${s.moderate_risk_miles.toFixed(1)} mi` },
+            { label: "Unknown", value: `${s.unknown_miles.toFixed(1)} mi` },
+          ].map((item) => (
+            <div key={item.label} className="rounded-lg border border-slate-100 bg-slate-50/80 px-2.5 py-2">
+              <span className="block text-[10px] font-medium uppercase tracking-wide text-slate-500">{item.label}</span>
+              <span className="mt-0.5 block truncate text-xs font-bold tabular-nums text-slate-900" title={item.value}>{item.value}</span>
+            </div>
+          ))}
+        </div>
+
+        {loadWarnings.length > 0 && (
+          <details className="mt-3 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-950">
+            <summary className="cursor-pointer font-semibold">
+              {loadWarnings.length} load-specific safety warning{loadWarnings.length === 1 ? "" : "s"}
+            </summary>
+            <ul className="mt-2 list-disc space-y-1 pl-5">
+              {loadWarnings.map((warning) => <li key={warning}>{warning}</li>)}
+            </ul>
+          </details>
+        )}
 
         {s.has_incomplete_forecast && (
           <div className="mt-3 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-900">
@@ -114,6 +151,7 @@ export function CheckpointTable({
               <th className="px-4 py-3">Wind</th>
               <th className="px-4 py-3">Rain</th>
               <th className="px-4 py-3">Snow</th>
+              <th className="px-4 py-3">Temperature</th>
               <th className="px-4 py-3">Source</th>
               <th className="px-4 py-3">Risk Level</th>
               <th className="px-4 py-3">Risk Explanation</th>
@@ -122,7 +160,7 @@ export function CheckpointTable({
           <tbody className="divide-y divide-slate-100 bg-white">
             {visibleCheckpoints.length === 0 ? (
               <tr>
-                <td colSpan={9} className="px-4 py-8 text-center text-slate-500">
+                <td colSpan={10} className="px-4 py-8 text-center text-slate-500">
                   No checkpoints match the active filter. All checkpoints on this route are LOW risk.
                 </td>
               </tr>
@@ -132,7 +170,16 @@ export function CheckpointTable({
                 return (
                   <tr
                     key={cp.index}
+                    tabIndex={0}
+                    aria-label={`Checkpoint ${cp.index}, ${cp.distance_miles.toFixed(1)} miles, ${cp.risk_level} risk`}
+                    aria-selected={isSelected}
                     onClick={() => onSelectCheckpoint(cp.index)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        onSelectCheckpoint(cp.index);
+                      }
+                    }}
                     className={`cursor-pointer transition ${
                       isSelected ? "bg-spotter-50/90" : "hover:bg-slate-50/80"
                     }`}
@@ -192,6 +239,11 @@ export function CheckpointTable({
                           ESTIMATED
                         </span>
                       )}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-slate-700 tabular-nums">
+                      {cp.weather.temperature_f !== null
+                        ? `${cp.weather.temperature_f.toFixed(0)} °F`
+                        : "—"}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-[11px]">
                       {cp.weather.forecast_available ? (

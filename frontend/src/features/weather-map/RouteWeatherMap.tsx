@@ -225,7 +225,6 @@ export function RouteWeatherMap({
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
   const heatmapLayerRef = useRef<CorridorHeatmapLayer | null>(null);
   const checkpointMarkersByIdxRef = useRef<Map<number, L.CircleMarker>>(new Map());
-  const lastDatasetKeyRef = useRef<string>("");
 
   const [hourOffset, setHourOffset] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -259,10 +258,20 @@ export function RouteWeatherMap({
       preferCanvas: true,
     });
 
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-      attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
-      maxZoom: 18,
+    const osmTiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap contributors</a>",
+      maxZoom: 19,
+      keepBuffer: 4,
     }).addTo(map);
+    let fallbackAdded = false;
+    osmTiles.on("tileerror", () => {
+      if (fallbackAdded) return;
+      fallbackAdded = true;
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+        attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
+        maxZoom: 18,
+      }).addTo(map);
+    });
 
     const routeGroup = L.layerGroup().addTo(map);
     const heatLayer = new CorridorHeatmapLayer().addTo(map);
@@ -292,8 +301,6 @@ export function RouteWeatherMap({
     markerGroup.clearLayers();
     checkpointMarkersByIdxRef.current.clear();
 
-    const bounds = L.latLngBounds([]);
-
     const ordered = [
       ...data.routes.filter((r) => r.id !== selectedRouteId),
       ...data.routes.filter((r) => r.id === selectedRouteId),
@@ -305,8 +312,6 @@ export function RouteWeatherMap({
       const isSelected = route.id === selectedRouteId;
 
       if (route.geometry.length > 0) {
-        route.geometry.forEach(([lat, lon]) => bounds.extend([lat, lon]));
-
         if (isSelected) {
           L.polyline(route.geometry, {
             color: "#ffffff",
@@ -370,12 +375,21 @@ export function RouteWeatherMap({
       });
     }
 
-    const datasetKey = `${data.origin.lat},${data.origin.lon}->${data.destination.lat},${data.destination.lon}:${data.metadata.generated_at_utc}`;
-    if (lastDatasetKeyRef.current !== datasetKey && bounds.isValid()) {
-      map.fitBounds(bounds, { padding: [36, 36] });
-      lastDatasetKeyRef.current = datasetKey;
-    }
   }, [data, selectedRouteId, selectedCheckpointIdx, onSelectRoute, onSelectCheckpoint]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const route = data.routes.find((item) => item.id === selectedRouteId) ?? data.routes[0];
+    if (!map || !route) return;
+
+    const bounds = L.latLngBounds(route.geometry);
+    if (!bounds.isValid()) {
+      route.checkpoints.forEach((cp) => bounds.extend([cp.lat, cp.lon]));
+    }
+    if (bounds.isValid()) {
+      map.fitBounds(bounds, { padding: [44, 44], maxZoom: 11, animate: true });
+    }
+  }, [data.metadata.generated_at_utc, data.routes, selectedRouteId]);
 
   useEffect(() => {
     if (selectedCheckpointIdx === null) return;
@@ -420,6 +434,37 @@ export function RouteWeatherMap({
     return { maxWind, maxRain, maxSnow };
   }, [filteredHeatmapPoints]);
 
+  const legendItems = layerMode === "wind"
+    ? [
+        { label: "<25 mph", color: "#0ea5e9" },
+        { label: "25–<35", color: "#f59e0b" },
+        { label: "35–<45", color: "#f97316" },
+        { label: "45–<55", color: "#ef4444" },
+        { label: "≥55", color: "#7e22ce" },
+        { label: "Unknown", color: RISK_CONFIG.UNKNOWN.color },
+      ]
+    : layerMode === "rain"
+    ? [
+        { label: "<0.10 in/hr", color: "#38bdf8" },
+        { label: "0.10–<0.25", color: "#f59e0b" },
+        { label: "0.25–<0.50", color: "#f97316" },
+        { label: "0.50–1.00", color: "#ef4444" },
+        { label: ">1.00", color: "#7e22ce" },
+        { label: "Unknown", color: RISK_CONFIG.UNKNOWN.color },
+      ]
+    : layerMode === "snow"
+    ? [
+        { label: "<0.5 in/hr", color: "#6366f1" },
+        { label: "0.5–<1.0", color: "#f59e0b" },
+        { label: "1.0–<2.0", color: "#f97316" },
+        { label: "2.0–3.0", color: "#ef4444" },
+        { label: ">3.0", color: "#7e22ce" },
+        { label: "Unknown", color: RISK_CONFIG.UNKNOWN.color },
+      ]
+    : (["LOW", "MODERATE", "HIGH", "SEVERE", "NO_TRAVEL", "UNKNOWN"] as RiskLevel[]).map(
+        (level) => ({ label: RISK_CONFIG[level].label, color: RISK_CONFIG[level].color })
+      );
+
   return (
     <section
       aria-label="Interactive route map and 48-hour weather heatmap"
@@ -429,11 +474,9 @@ export function RouteWeatherMap({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 sm:px-5">
         <div>
           <h3 className="text-sm font-semibold text-slate-900">
-            Interactive Corridor Map &amp; 48-Hour Weather Heatmap
+            Live route map <span className="font-normal text-slate-500">· {data.routes.find((route) => route.id === selectedRouteId)?.name}</span>
           </h3>
-          <p className="text-xs text-slate-500">
-            Pins show ETA-matched checkpoint risk · Heatmap scrubs hourly weather across 0–48h
-          </p>
+          <p className="text-xs text-slate-500">Select a route or checkpoint to inspect its forecast risk.</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -504,25 +547,23 @@ export function RouteWeatherMap({
         <div className="pointer-events-auto absolute bottom-3 left-3 z-[400] max-w-[calc(100%-24px)] rounded-lg border border-slate-200/90 bg-white/95 px-3 py-2 shadow-md backdrop-blur-sm">
           <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
             {layerMode === "wind"
-              ? "Wind Intensity (mph)"
+              ? "Wind speed · mph"
               : layerMode === "rain"
-              ? "Rain Intensity (in/hr)"
+              ? "Rain rate · in/hr"
               : layerMode === "snow"
-              ? "Snow Intensity (in/hr)"
+              ? "Snow rate · in/hr"
               : "Weather Risk Legend"}
           </div>
           <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-[10px] sm:text-[11px] text-slate-700">
-            {(["LOW", "MODERATE", "HIGH", "SEVERE", "NO_TRAVEL", "UNKNOWN"] as RiskLevel[]).map(
-              (lvl) => (
-                <span key={lvl} className="inline-flex items-center gap-1">
+            {legendItems.map((item) => (
+                <span key={item.label} className="inline-flex items-center gap-1">
                   <span
                     className="h-2.5 w-2.5 rounded-full"
-                    style={{ backgroundColor: RISK_CONFIG[lvl].color }}
+                    style={{ backgroundColor: item.color }}
                   />
-                  <span>{RISK_CONFIG[lvl].label}</span>
+                  <span>{item.label}</span>
                 </span>
-              )
-            )}
+              ))}
           </div>
         </div>
       </div>

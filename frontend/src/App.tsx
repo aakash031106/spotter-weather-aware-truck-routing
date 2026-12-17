@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, CloudRainWind, Compass, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowRight, CloudSun, ShieldCheck } from "lucide-react";
 import { AppHeader } from "./layouts/AppHeader";
 import { RoutePlannerForm } from "./features/route-planner/RoutePlannerForm";
 import { RecommendationBanner } from "./features/recommendations/RecommendationBanner";
@@ -74,7 +74,28 @@ export function App() {
         onOpenRulesModal={() => setRulesModalOpen(true)}
       />
 
-      <main className="mx-auto w-full max-w-[1480px] flex-1 px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full max-w-[1560px] flex-1 px-4 py-6 sm:px-6 lg:py-8">
+        <section className="mb-6 flex flex-col justify-between gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end">
+          <div>
+            <p className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-spotter-700">
+              <CloudSun className="h-4 w-4" /> Weather-aware dispatch
+            </p>
+            <h1 className="text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">
+              Find the Safest Route for Every Delivery
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm text-slate-600">
+              Compare real road routes using forecast conditions at arrival time and your truck&apos;s load.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setRulesModalOpen(true)}
+            className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-spotter-800 transition hover:text-spotter-600"
+          >
+            How route safety works <ArrowRight className="h-4 w-4" />
+          </button>
+        </section>
+
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
           {/* Left sidebar: Route Planner & Recent Searches */}
           <div className="lg:col-span-4 xl:col-span-3">
@@ -104,53 +125,30 @@ export function App() {
             {isLoading && <SkeletonDashboard />}
 
             {!isLoading && !planResult && (
-              <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-                <div className="max-w-2xl space-y-4">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-spotter-50 px-3 py-1 text-xs font-semibold text-spotter-800 ring-1 ring-spotter-500/20">
-                    <Compass className="h-3.5 w-3.5" />
-                    Dispatch Intelligence Ready
+              <div className="flex min-h-[420px] flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div className="p-7 sm:p-9">
+                  <span className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800">
+                    <ShieldCheck className="h-4 w-4" /> Safety-first route planning
                   </span>
-                  <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                    Plan Weather-Aware Freight Corridors
-                  </h1>
-                  <p className="text-sm leading-relaxed text-slate-600">
-                    Enter your origin, destination, departure time, truck load weight, and weather
-                    sampling interval (10, 25, or 50 miles) to evaluate up to 3 real highway
-                    alternatives against forecasted conditions at each checkpoint&apos;s exact ETA.
+                  <h2 className="mt-5 max-w-xl text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                    Know what the road and weather look like before dispatch.
+                  </h2>
+                  <p className="mt-3 max-w-lg text-sm leading-6 text-slate-600">
+                    Enter a trip to compare up to three highway routes, inspect forecast checkpoints, and see which corridor best fits your load.
                   </p>
-
-                  <div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-3">
-                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-                      <CloudRainWind className="h-5 w-5 text-spotter-700" />
-                      <h2 className="mt-2 text-xs font-semibold text-slate-900">
-                        ETA-Matched Forecasts
-                      </h2>
-                      <p className="mt-1 text-xs text-slate-600">
-                        Samples wind, rain, and snow at your truck&apos;s projected arrival hour for
-                        every corridor checkpoint.
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-                      <ShieldCheck className="h-5 w-5 text-spotter-700" />
-                      <h2 className="mt-2 text-xs font-semibold text-slate-900">
-                        Load-Weighted Risk Rules
-                      </h2>
-                      <p className="mt-1 text-xs text-slate-600">
-                        Automatically escalates crosswind hazards for loads over 30,000 lb and
-                        40,000 lb and flags NO TRAVEL corridors.
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-                      <Compass className="h-5 w-5 text-spotter-700" />
-                      <h2 className="mt-2 text-xs font-semibold text-slate-900">
-                        48h Corridor Heatmap
-                      </h2>
-                      <p className="mt-1 text-xs text-slate-600">
-                        Scrub the 0–48 hour forecast slider to inspect shifting storm intensity
-                        along all candidate routes.
-                      </p>
-                    </div>
+                  <div className="mt-7 flex flex-wrap gap-2 text-xs font-medium text-slate-700">
+                    <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5">Live road geometry</span>
+                    <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5">Arrival-time weather</span>
+                    <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5">Load-aware risk</span>
                   </div>
+                </div>
+                <div className="relative h-32 overflow-hidden bg-gradient-to-br from-spotter-950 via-spotter-800 to-cyan-700 sm:h-40">
+                  <div className="absolute -right-10 -top-20 h-56 w-56 rounded-full border border-white/15" />
+                  <div className="absolute -right-2 -top-12 h-40 w-40 rounded-full border border-white/20" />
+                  <div className="absolute bottom-7 left-8 right-8 h-px rotate-[-8deg] bg-cyan-200/70" />
+                  <div className="absolute bottom-9 left-[24%] h-3 w-3 rounded-full border-2 border-white bg-emerald-400 shadow-[0_0_20px_rgba(52,211,153,0.8)]" />
+                  <div className="absolute bottom-5 right-[22%] h-3 w-3 rounded-full border-2 border-white bg-rose-400 shadow-[0_0_20px_rgba(251,113,133,0.8)]" />
+                  <div className="absolute bottom-3 left-5 text-[10px] font-medium uppercase tracking-[0.18em] text-white/70">Plan a route to get started</div>
                 </div>
               </div>
             )}

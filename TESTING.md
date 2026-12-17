@@ -37,10 +37,11 @@ cd backend
 Location: `frontend/src/test/App.test.tsx`
 
 - Route form validation.
-- Route selection and executive route summary rendering.
+- Selection across all three route cards updates the correct details, load warnings, and map viewport without a new planning request.
+- OSM tile URL configuration, route recommendation summary, and route-specific weather checkpoint rendering.
 - Route comparison cards (`Via-Waypoint` badge, forecast coverage).
 - 0–48h forecast slider interaction and `Wind`/`Rain`/`Snow` heatmap layer switcher.
-- Checkpoint detail rendering, loading skeleton, and `ESTIMATED` snowfall / provisional incomplete-forecast indicators.
+- Checkpoint detail rendering (wind, rain, snow, temperature, risk mileage, load warnings), loading skeleton, and `ESTIMATED` snowfall / provisional incomplete-forecast indicators.
 - API error handling state.
 
 Run frontend checks:
