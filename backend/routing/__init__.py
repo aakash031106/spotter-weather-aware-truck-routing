@@ -1,0 +1,1 @@
+"""Routing Django app package."""
