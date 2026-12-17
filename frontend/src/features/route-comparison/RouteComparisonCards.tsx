@@ -1,4 +1,4 @@
-import { Award, Clock, Map, ShieldAlert } from "lucide-react";
+import { AlertTriangle, Award, Clock, Map, Route, ShieldAlert } from "lucide-react";
 import type { EvaluatedRoute, RiskLevel } from "../../types/routing";
 import {
   ROUTE_COLORS,
@@ -31,12 +31,12 @@ export function RouteComparisonCards({
 }: RouteComparisonCardsProps) {
   return (
     <section aria-label="Route comparison">
-      <div className="mb-2.5 flex items-center justify-between">
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-slate-900">
           Route Alternatives ({routes.length})
         </h3>
         <span className="text-xs text-slate-500">
-          Ranked by Severe mi → High mi → Avg risk → Duration
+          Priority: Severe mi → High mi → Avg risk → Duration
         </span>
       </div>
 
@@ -46,6 +46,7 @@ export function RouteComparisonCards({
           const color = ROUTE_COLORS[idx % ROUTE_COLORS.length];
           const s = route.risk_summary;
           const badgeLevel = getSafetyBadgeLevel(route);
+          const isViaWaypoint = route.alternative_strategy === "osrm_via_waypoint";
 
           return (
             <button
@@ -77,16 +78,37 @@ export function RouteComparisonCards({
                   <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
                     Rank #{route.rank}
                   </span>
-                  {route.is_recommended && (
+                  {route.is_recommended && !s.has_incomplete_forecast && (
                     <span className="inline-flex items-center gap-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-800">
                       <Award className="h-3 w-3" />
                       Recommended
+                    </span>
+                  )}
+                  {route.is_recommended && s.has_incomplete_forecast && (
+                    <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900">
+                      <AlertTriangle className="h-3 w-3" />
+                      Provisional Pick
+                    </span>
+                  )}
+                  {!route.is_recommended && s.has_incomplete_forecast && s.is_safe && (
+                    <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                      <AlertTriangle className="h-3 w-3 text-amber-600" />
+                      Incomplete Forecast
                     </span>
                   )}
                   {!s.is_safe && (
                     <span className="inline-flex items-center gap-1 rounded bg-purple-100 px-1.5 py-0.5 text-[11px] font-semibold text-purple-800">
                       <ShieldAlert className="h-3 w-3" />
                       Unsafe ({s.no_travel_segments} seg)
+                    </span>
+                  )}
+                  {isViaWaypoint && (
+                    <span
+                      className="inline-flex items-center gap-1 rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-800 ring-1 ring-sky-200"
+                      title="Discovered via perpendicular OSRM highway offset waypoint"
+                    >
+                      <Route className="h-2.5 w-2.5" />
+                      Via-Waypoint
                     </span>
                   )}
                 </div>
@@ -126,27 +148,56 @@ export function RouteComparisonCards({
                   </div>
                 </div>
 
-                <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-md border border-slate-100 px-2.5 py-1.5">
-                    <span className="text-[11px] text-slate-500">Severe miles</span>
+                <div className="mt-3 grid grid-cols-3 gap-1.5 text-xs">
+                  <div className="rounded-md border border-slate-100 px-2 py-1.5">
+                    <span className="block text-[10px] text-slate-500">Severe mi</span>
                     <p
                       className={`font-bold tabular-nums ${
                         s.severe_miles > 0 ? "text-red-600" : "text-slate-900"
                       }`}
                     >
-                      {s.severe_miles.toFixed(1)} mi
+                      {s.severe_miles.toFixed(1)}
                     </p>
                   </div>
-                  <div className="rounded-md border border-slate-100 px-2.5 py-1.5">
-                    <span className="text-[11px] text-slate-500">High-risk miles</span>
+                  <div className="rounded-md border border-slate-100 px-2 py-1.5">
+                    <span className="block text-[10px] text-slate-500">High mi</span>
                     <p
                       className={`font-bold tabular-nums ${
                         s.high_risk_miles > 0 ? "text-orange-600" : "text-slate-900"
                       }`}
                     >
-                      {s.high_risk_miles.toFixed(1)} mi
+                      {s.high_risk_miles.toFixed(1)}
                     </p>
                   </div>
+                  <div className="rounded-md border border-slate-100 px-2 py-1.5">
+                    <span className="block text-[10px] text-slate-500">Moderate mi</span>
+                    <p
+                      className={`font-bold tabular-nums ${
+                        s.moderate_risk_miles > 0 ? "text-amber-700" : "text-slate-900"
+                      }`}
+                    >
+                      {s.moderate_risk_miles.toFixed(1)}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Forecast coverage transparency bar */}
+                <div className="mt-2.5 flex items-center justify-between rounded-md border border-slate-100 bg-slate-50/70 px-2.5 py-1.5 text-[11px]">
+                  <span className="text-slate-600">
+                    Forecast coverage:{" "}
+                    <strong
+                      className={`tabular-nums ${
+                        s.has_incomplete_forecast ? "text-amber-800" : "text-slate-900"
+                      }`}
+                    >
+                      {s.assessed_coverage_pct.toFixed(0)}%
+                    </strong>
+                  </span>
+                  <span className="text-slate-500 tabular-nums">
+                    {s.unknown_checkpoints > 0
+                      ? `${s.unknown_checkpoints} cp / ${s.unknown_miles.toFixed(1)} mi unknown`
+                      : "All checkpoints verified"}
+                  </span>
                 </div>
               </div>
 

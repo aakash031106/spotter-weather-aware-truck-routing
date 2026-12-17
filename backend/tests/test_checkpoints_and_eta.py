@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 import pytest
 
 from routing.checkpoints import METERS_PER_MILE, generate_route_checkpoints
-from routing.service import _extract_corridor_summary
+from routing.service import _extract_corridor_summary, _is_valid_route_geometry, _routes_are_distinct
 from weather.service import HourlyWeatherPoint, PointForecastSeries, lookup_weather_at_time
 
 
@@ -120,3 +120,27 @@ def test_weather_lookup_respects_forecast_horizon() -> None:
 def test_corridor_summary_deduplicates_repeated_highway_names() -> None:
     raw = {"legs": [{"summary": "Dwight D. Eisenhower Highway, Dwight D. Eisenhower Highway"}]}
     assert _extract_corridor_summary(raw) == "Dwight D. Eisenhower Highway"
+
+
+def test_route_geometry_validation_and_distinctness() -> None:
+    invalid_empty = {"distance": 1000, "duration": 60, "geometry": {"coordinates": [[-87.6, 41.8]]}}
+    assert _is_valid_route_geometry(invalid_empty) is False
+
+    base = {
+        "distance": 100000.0,
+        "duration": 3600.0,
+        "geometry": {"coordinates": [[-87.6, 41.8], [-85.3, 41.9], [-83.0, 42.3]]},
+    }
+    near_dup = {
+        "distance": 100500.0,
+        "duration": 3620.0,
+        "geometry": {"coordinates": [[-87.6, 41.8], [-85.301, 41.901], [-83.0, 42.3]]},
+    }
+    distinct = {
+        "distance": 112000.0,
+        "duration": 4100.0,
+        "geometry": {"coordinates": [[-87.6, 41.8], [-85.3, 42.5], [-83.0, 42.3]]},
+    }
+    assert _is_valid_route_geometry(base) is True
+    assert _routes_are_distinct(near_dup, [base]) is False
+    assert _routes_are_distinct(distinct, [base]) is True

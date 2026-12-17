@@ -25,13 +25,13 @@
 > Below that, dispatchers can select **10, 25, or 50-mile** weather sampling intervals. I'll select **25 miles** and click **Analyze Safest Routes**."
 
 ### 4. Generating 3 Routes & Recommendation Logic (2:30 – 3:40)
-> "The backend geocodes both endpoints, retrieves three distinct highway corridors from OSRM, interpolates checkpoints every 25 miles using step-level cumulative travel durations rather than naive uniform division, and fetches hourly forecasts matched to each checkpoint's exact UTC arrival hour.  
-> At the top, the Recommendation Banner highlights the winning corridor and explains why it won. Notice the three Route Comparison Cards below follow Spotter AI's strict lexicographic priority order:  
+> "The backend geocodes both endpoints, retrieves three distinct highway corridors from OSRM (flagging any perpendicular `Via-Waypoint` discovery), interpolates checkpoints every 25 miles using step-level cumulative travel durations rather than naive uniform division, and fetches hourly forecasts matched to each checkpoint's exact UTC arrival hour.  
+> At the top, the Recommendation Banner and 6-metric Executive Summary strip highlight the winning corridor, distance, duration, arrival ETA, severe-risk exposure, and forecast coverage %. Notice the three Route Comparison Cards below follow Spotter AI's strict lexicographic priority order:  
 > 1. Fewest Severe miles,  
 > 2. Fewest High-risk miles,  
 > 3. Lowest distance-weighted average risk score, and  
 > 4. Shortest travel time.  
-> Any route containing a `NO TRAVEL` segment is flagged unsafe and never recommended as safe."
+> Any route containing a `NO TRAVEL` segment is flagged unsafe and never recommended as safe, and incomplete forecasts are explicitly marked provisional."
 
 ### 5. Interactive Map & Exploring Checkpoints (3:40 – 4:50)
 > "On the interactive map, all three routes are plotted in distinct colors with origin and destination pins, and clicking any route card or polyline updates the highlighted corridor and checkpoint pins.  
@@ -39,11 +39,11 @@
 > Scrolling down to the Checkpoint Weather & ETA Log table, we see the corridor mileage distribution bar and every checkpoint's timestamp, measurements, and load-override indicators."
 
 ### 6. Demonstrating the 0–48 Hour Heatmap Slider (4:50 – 5:50)
-> "Now let's test the 0–48 hour corridor weather heatmap. Using the forecast slider—or clicking Play—scrubs hour by hour from departure (`+0h`) out to `+48h`.  
-> As I move the slider across `+12h`, `+24h`, and `+36h`, the Canvas heatmap intensity along the corridor updates dynamically along with the live peak corridor wind, peak precipitation rate, and peak risk badge for that hour, powered by the real hourly forecast timeline."
+> "Now let's test the 0–48 hour corridor weather heatmap. Using the layer switcher in the toolbar (`Overall Risk`, `Wind`, `Rain`, `Snow`) and the forecast slider—or clicking Play—scrubs hour by hour from departure (`+0h`) out to `+48h`.  
+> As I move the slider across `+12h`, `+24h`, and `+36h`, the Canvas heatmap intensity along the corridor updates dynamically along with the live Max Wind, Max Rain, Max Snow, and Peak Risk readouts for that hour, powered by the real hourly forecast timeline."
 
 ### 7. Risk Engine, Code Quality & Testing (5:50 – 6:40)
-> "Under the hood, the risk engine covers every wind, rain, snow, and load boundary, never downgrades `NO TRAVEL`, and classifies missing forecast data as `UNKNOWN` instead of `LOW`. All 57 backend pytest tests and frontend Vitest/ESLint/TypeScript checks pass."
+> "Under the hood, the risk engine covers every wind, rain, snow, and load boundary, never downgrades `NO TRAVEL`, classifies missing forecast data as `UNKNOWN` instead of `LOW`, and labels any 10:1 snow-to-liquid MET Norway fallback values as `ESTIMATED`. All 59 backend pytest tests and 6 frontend Vitest/ESLint/TypeScript checks pass."
 
 ### 8. GitHub Repository & Live Deployment Wrap-Up (6:40 – 7:15)
 > "Switching over to GitHub, here is the full source repository with modular backend/frontend code, architecture docs, API documentation, and Render deployment configuration. And we're running live on the deployed public URL right now. Thanks for watching!"

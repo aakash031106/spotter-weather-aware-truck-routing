@@ -28,6 +28,7 @@ class NormalizedRoute:
     name: str
     corridor_summary: str
     provider: str
+    alternative_strategy: str  # "osrm_direct" or "osrm_via_waypoint"
     raw_route: dict[str, Any]
     geometry_latlon: list[list[float]]  # [[lat, lon], ...] for frontend Leaflet
 
@@ -74,7 +75,16 @@ def _sample_signature(raw_route: dict[str, Any], k: int = 12) -> list[tuple[floa
     ]
 
 
+def _is_valid_route_geometry(raw_route: dict[str, Any]) -> bool:
+    coords = (raw_route.get("geometry") or {}).get("coordinates") or []
+    distance = float(raw_route.get("distance") or 0.0)
+    duration = float(raw_route.get("duration") or 0.0)
+    return len(coords) >= 2 and distance > 0.0 and duration > 0.0
+
+
 def _routes_are_distinct(candidate: dict[str, Any], existing: list[dict[str, Any]]) -> bool:
+    if not _is_valid_route_geometry(candidate):
+        return False
     cand_sig = _sample_signature(candidate)
     if not cand_sig:
         return False
@@ -162,7 +172,7 @@ def fetch_three_routes(
     Returns (normalized_routes, notes).
     """
     cache_key = (
-        "routes:v1:"
+        "routes:v2:"
         + hashlib.sha256(
             f"{origin.lat:.4f},{origin.lon:.4f}->{destination.lat:.4f},{destination.lon:.4f}".encode("utf-8")
         ).hexdigest()
@@ -180,14 +190,17 @@ def fetch_three_routes(
     except requests.RequestException as exc:
         raise RoutingError(f"Routing service unavailable: {exc}") from exc
 
-    selected: list[dict[str, Any]] = []
+    selected: list[tuple[dict[str, Any], str]] = []
     for r in raw_routes:
-        if not selected or _routes_are_distinct(r, selected):
-            selected.append(r)
+        if not _is_valid_route_geometry(r):
+            continue
+        if not selected or _routes_are_distinct(r, [s[0] for s in selected]):
+            selected.append((r, "osrm_direct"))
         if len(selected) == 3:
             break
 
     # If OSRM returned fewer than 3 distinct routes, query real OSRM via-waypoint corridors
+    direct_count = len(selected)
     if len(selected) < 3:
         for via_lat, via_lon in _perpendicular_via_points(origin, destination):
             if len(selected) >= 3:
@@ -200,24 +213,28 @@ def fetch_three_routes(
             except (requests.RequestException, RoutingError):
                 continue
             for vr in via_routes:
+                if not _is_valid_route_geometry(vr):
+                    continue
                 # Avoid extreme detours (> 1.65x primary route distance)
-                primary_dist = float(selected[0]["distance"]) if selected else float(vr["distance"])
-                if float(vr["distance"]) <= primary_dist * 1.65 and _routes_are_distinct(vr, selected):
-                    selected.append(vr)
+                primary_dist = float(selected[0][0]["distance"]) if selected else float(vr["distance"])
+                if float(vr["distance"]) <= primary_dist * 1.65 and _routes_are_distinct(
+                    vr, [s[0] for s in selected]
+                ):
+                    selected.append((vr, "osrm_via_waypoint"))
                     break
 
-        if len(selected) > len(raw_routes):
+        if len(selected) > direct_count:
             notes.append(
-                "OSRM returned fewer than 3 direct alternatives; additional real road-network corridors were generated via highway offset waypoints."
+                f"OSRM returned {direct_count} direct route(s); {len(selected) - direct_count} additional real road-network corridor(s) were discovered via perpendicular highway offset waypoints."
             )
 
     if len(selected) < 3:
         notes.append(
-            f"Only {len(selected)} distinct drivable corridor(s) exist between these coordinates."
+            f"Only {len(selected)} genuinely distinct drivable corridor(s) within reasonable detour limits exist between these coordinates."
         )
 
     normalized: list[NormalizedRoute] = []
-    for idx, raw in enumerate(selected[:3]):
+    for idx, (raw, strategy) in enumerate(selected[:3]):
         corridor = _extract_corridor_summary(raw)
         coords = (raw.get("geometry") or {}).get("coordinates") or []
         label_prefix = f"Route {idx + 1}"
@@ -228,6 +245,7 @@ def fetch_three_routes(
                 name=name,
                 corridor_summary=corridor,
                 provider="osrm",
+                alternative_strategy=strategy,
                 raw_route=raw,
                 geometry_latlon=_downsample_latlon(coords),
             )
@@ -242,6 +260,7 @@ def fetch_three_routes(
                     "name": r.name,
                     "corridor_summary": r.corridor_summary,
                     "provider": r.provider,
+                    "alternative_strategy": r.alternative_strategy,
                     "raw_route": r.raw_route,
                     "geometry_latlon": r.geometry_latlon,
                 }

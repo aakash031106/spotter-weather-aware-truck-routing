@@ -84,6 +84,7 @@ export interface EvaluatedRoute {
   name: string;
   corridor_summary: string;
   routing_provider: string;
+  alternative_strategy?: "osrm_direct" | "osrm_via_waypoint" | string;
   distance_miles: number;
   duration_minutes: number;
   eta_arrival_utc: string;

@@ -184,6 +184,11 @@ def plan_weather_aware_routes(
                 load_weight_lb=load_weight_lb,
                 forecast_available=available,
             )
+            explanation = risk_res.explanation
+            if weather_pt and weather_pt.estimated_snow_from_liquid:
+                explanation = (
+                    f"{explanation} [ESTIMATED snowfall: derived via 10:1 snow-to-liquid ratio from {weather_pt.provider}.]"
+                )
             cp_dicts.append(
                 {
                     "index": cp.index,
@@ -214,7 +219,7 @@ def plan_weather_aware_routes(
                     "load_override_applied": risk_res.load_override_applied,
                     "load_override_reason": risk_res.load_override_reason,
                     "has_missing_data": risk_res.has_missing_data,
-                    "risk_explanation": risk_res.explanation,
+                    "risk_explanation": explanation,
                     "risk_score": risk_res.risk_score,
                 }
             )
@@ -227,6 +232,7 @@ def plan_weather_aware_routes(
                 "name": nr.name,
                 "corridor_summary": nr.corridor_summary,
                 "routing_provider": nr.provider,
+                "alternative_strategy": nr.alternative_strategy,
                 "distance_miles": item["total_miles"],
                 "duration_minutes": item["total_minutes"],
                 "eta_arrival_utc": eta_arrival,
@@ -274,7 +280,15 @@ def plan_weather_aware_routes(
     system_notes = routing_notes + weather_notes
     if any(r["risk_summary"]["has_incomplete_forecast"] for r in evaluated_routes):
         system_notes.append(
-            "One or more checkpoints fall outside the available weather forecast window and are classified as UNKNOWN."
+            "One or more checkpoints fall outside the available weather forecast window and are classified as UNKNOWN (routes with incomplete coverage are marked provisional)."
+        )
+    if any(
+        cp["weather"].get("estimated_snow_from_liquid")
+        for r in evaluated_routes
+        for cp in r["checkpoints"]
+    ):
+        system_notes.append(
+            "Some snowfall values were estimated via a 10:1 snow-to-liquid ratio from MET Norway precipitation data and are labeled ESTIMATED."
         )
 
     return {

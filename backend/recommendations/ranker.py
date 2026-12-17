@@ -158,7 +158,12 @@ def rank_and_recommend_routes(routes: list[dict[str, Any]]) -> RecommendationRes
             "Delay departure until conditions subside."
         )
     elif best_summary["has_incomplete_forecast"]:
-        headline = f"{best['name']} Recommended (Partial Forecast Coverage)"
+        if best_summary["assessed_coverage_pct"] <= 0:
+            headline = f"{best['name']} — Insufficient Weather Coverage (0% Assessed)"
+        else:
+            headline = (
+                f"{best['name']} Recommended (Provisional — {best_summary['assessed_coverage_pct']:.0f}% Assessed)"
+            )
         summary_reason = annotations[best["id"]]["recommendation_reason"]
     else:
         headline = f"{best['name']} Recommended"

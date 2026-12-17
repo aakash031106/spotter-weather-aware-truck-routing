@@ -173,6 +173,9 @@ def test_plan_routes_full_workflow_and_history() -> None:
     assert resp.status_code == 200
     body = resp.json()
     assert len(body["routes"]) == 3
+    strategies = {r["alternative_strategy"] for r in body["routes"]}
+    assert "osrm_direct" in strategies
+    assert "osrm_via_waypoint" in strategies
     assert body["recommendation"]["all_routes_unsafe"] is False
     assert body["recommendation"]["recommended_route_id"] is not None
     assert len(body["heatmap_timeline"]["frames"]) == 49

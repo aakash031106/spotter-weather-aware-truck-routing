@@ -69,6 +69,7 @@ function makeMockResponse(allUnsafe = false): RoutePlanResponse {
         name: "Route 1 (I-94 E)",
         corridor_summary: "I-94 E",
         routing_provider: "osrm",
+        alternative_strategy: "osrm_direct",
         distance_miles: 281.5,
         duration_minutes: 270,
         eta_arrival_utc: "2026-12-17T16:30:00Z",
@@ -212,6 +213,7 @@ function makeMockResponse(allUnsafe = false): RoutePlanResponse {
         name: "Route 3 (US-12 E)",
         corridor_summary: "US-12 E",
         routing_provider: "osrm",
+        alternative_strategy: "osrm_via_waypoint",
         distance_miles: 310.0,
         duration_minutes: 320,
         eta_arrival_utc: "2026-12-17T17:20:00Z",
@@ -332,7 +334,9 @@ describe("Spotter Weather-Aware Truck Routing UI", () => {
     await user.click(screen.getByRole("button", { name: /Analyze Safest Routes/i }));
 
     expect(await screen.findByText(/Route 1 \(I-94 E\) Recommended/i)).toBeInTheDocument();
+    expect(screen.getByLabelText("Executive route summary")).toBeInTheDocument();
     expect(screen.getByText(/Route Alternatives \(3\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Via-Waypoint/i)).toBeInTheDocument();
 
     // Select Route 2 card and confirm checkpoint table switches to Route 2
     const route2Card = screen.getByRole("button", { name: /Route 2 \(I-80 E\)/i });
@@ -342,11 +346,14 @@ describe("Spotter Weather-Aware Truck Routing UI", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/escalates to SEVERE/i)).toBeInTheDocument();
 
-    // Scrub 48h forecast slider to +12h and verify live wind/forecast readout changes
+    // Scrub 48h forecast slider to +12h and switch heatmap layer to Wind
     const slider = screen.getByLabelText("48-hour forecast slider");
     fireEvent.change(slider, { target: { value: "12" } });
     expect(screen.getByText("+12h Forecast")).toBeInTheDocument();
     expect(screen.getByText("48.0 mph")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Wind" }));
+    expect(screen.getByText("Wind Intensity (mph)")).toBeInTheDocument();
   });
 
   it("displays NO TRAVEL alert when all routes are unsafe", async () => {
@@ -397,5 +404,28 @@ describe("Spotter Weather-Aware Truck Routing UI", () => {
     expect(
       await screen.findByText(/All checkpoints on this route are LOW risk/i)
     ).toBeInTheDocument();
+  });
+
+  it("shows provisional forecast warning and ESTIMATED snowfall indicator when applicable", async () => {
+    const resp = makeMockResponse(false);
+    resp.routes[0].risk_summary.has_incomplete_forecast = true;
+    resp.routes[0].risk_summary.assessed_coverage_pct = 50;
+    resp.routes[0].risk_summary.unknown_checkpoints = 1;
+    resp.routes[0].risk_summary.unknown_miles = 140.5;
+    resp.routes[0].checkpoints[0].weather.provider = "met-norway";
+    resp.routes[0].checkpoints[0].weather.estimated_snow_from_liquid = true;
+    resp.routes[0].checkpoints[0].weather.snow_in_hr = 0.6;
+
+    vi.spyOn(api, "planRoutes").mockResolvedValue(resp);
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(screen.getByRole("button", { name: /Analyze Safest Routes/i }));
+
+    expect(
+      await screen.findByText(/Provisional \(Incomplete Forecast\)/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/ESTIMATED/i)).toBeInTheDocument();
+    expect(screen.getByText(/10:1 snow est\./i)).toBeInTheDocument();
   });
 });

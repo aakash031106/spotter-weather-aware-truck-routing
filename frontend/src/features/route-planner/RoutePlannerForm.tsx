@@ -1,5 +1,5 @@
 import { useForm } from "react-hook-form";
-import { Calendar, Clock, History, MapPin, Navigation, Scale, Sparkles } from "lucide-react";
+import { Calendar, Clock, History, Loader2, MapPin, Navigation, Scale, Sparkles } from "lucide-react";
 import type { CheckpointSpacing, RouteHistoryItem, RoutePlanInput } from "../../types/routing";
 import { formatLoad } from "../../utils/formatters";
 
@@ -100,8 +100,9 @@ export function RoutePlannerForm({
             <button
               key={preset.label}
               type="button"
+              disabled={isLoading}
               onClick={() => applyPreset(preset)}
-              className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 transition hover:border-spotter-500 hover:bg-spotter-50 hover:text-spotter-800"
+              className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 transition hover:border-spotter-500 hover:bg-spotter-50 hover:text-spotter-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {preset.label}
             </button>
@@ -275,9 +276,10 @@ export function RoutePlannerForm({
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full rounded-lg bg-spotter-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-spotter-800 focus:outline-none focus:ring-2 focus:ring-spotter-600 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-spotter-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-spotter-800 focus:outline-none focus:ring-2 focus:ring-spotter-600 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isLoading ? "Analyzing Routes & Forecasts..." : "Analyze Safest Routes"}
+            {isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+            <span>{isLoading ? "Analyzing Routes & Forecasts..." : "Analyze Safest Routes"}</span>
           </button>
         </form>
       </div>

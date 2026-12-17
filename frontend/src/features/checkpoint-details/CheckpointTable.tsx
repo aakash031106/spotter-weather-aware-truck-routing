@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Filter, ShieldAlert } from "lucide-react";
+import { AlertTriangle, Filter, ShieldAlert } from "lucide-react";
 import type { EvaluatedRoute } from "../../types/routing";
 import { RiskBadge } from "../../components/RiskBadge";
 import { formatEta } from "../../utils/formatters";
@@ -46,6 +46,12 @@ export function CheckpointTable({
             <p className="text-xs text-slate-500">
               {route.checkpoints.length} checkpoints · {s.affected_checkpoints} elevated/unassessed ·{" "}
               {s.assessed_coverage_pct.toFixed(0)}% forecast coverage
+              {s.unknown_checkpoints > 0 && (
+                <span className="text-amber-700 font-medium">
+                  {" "}
+                  ({s.unknown_checkpoints} missing / {s.unknown_miles.toFixed(1)} mi unknown)
+                </span>
+              )}
             </p>
           </div>
 
@@ -62,6 +68,17 @@ export function CheckpointTable({
             <span>{elevatedOnly ? "Showing Elevated Risks" : "Filter Elevated Only"}</span>
           </button>
         </div>
+
+        {s.has_incomplete_forecast && (
+          <div className="mt-3 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-900">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
+            <span>
+              Incomplete weather coverage: {s.unknown_checkpoints} checkpoint(s) (
+              {s.unknown_miles.toFixed(1)} mi) lack forecast data and remain classified as{" "}
+              <strong>UNKNOWN</strong>.
+            </span>
+          </div>
+        )}
 
         {/* Corridor risk mileage distribution bar */}
         <div className="mt-3.5">
@@ -97,6 +114,7 @@ export function CheckpointTable({
               <th className="px-4 py-3">Wind</th>
               <th className="px-4 py-3">Rain</th>
               <th className="px-4 py-3">Snow</th>
+              <th className="px-4 py-3">Source</th>
               <th className="px-4 py-3">Risk Level</th>
               <th className="px-4 py-3">Risk Explanation</th>
             </tr>
@@ -104,7 +122,7 @@ export function CheckpointTable({
           <tbody className="divide-y divide-slate-100 bg-white">
             {visibleCheckpoints.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
+                <td colSpan={9} className="px-4 py-8 text-center text-slate-500">
                   No checkpoints match the active filter. All checkpoints on this route are LOW risk.
                 </td>
               </tr>
@@ -139,7 +157,7 @@ export function CheckpointTable({
                       <div>{formatEta(cp.eta_iso)}</div>
                       {cp.weather.forecast_timestamp && (
                         <div className="text-[10px] text-slate-400">
-                          Slot: {cp.weather.forecast_timestamp.slice(11, 16)}Z ({cp.weather.provider})
+                          Slot: {cp.weather.forecast_timestamp.slice(11, 16)}Z
                         </div>
                       )}
                     </td>
@@ -161,12 +179,42 @@ export function CheckpointTable({
                       {cp.weather.rain_in_hr !== null ? `${cp.weather.rain_in_hr.toFixed(2)} in/hr` : "—"}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-slate-700 tabular-nums">
-                      {cp.weather.snow_in_hr !== null ? `${cp.weather.snow_in_hr.toFixed(2)} in/hr` : "—"}
+                      <span>
+                        {cp.weather.snow_in_hr !== null
+                          ? `${cp.weather.snow_in_hr.toFixed(2)} in/hr`
+                          : "—"}
+                      </span>
+                      {cp.weather.estimated_snow_from_liquid && (
+                        <span
+                          className="ml-1 rounded bg-amber-100 px-1 py-0.5 font-sans text-[9px] font-semibold text-amber-900"
+                          title="Estimated using a 10:1 snow-to-liquid ratio from MET Norway liquid precipitation"
+                        >
+                          ESTIMATED
+                        </span>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-[11px]">
+                      {cp.weather.forecast_available ? (
+                        <div className="flex flex-col gap-0.5">
+                          <span className="font-medium text-slate-700">
+                            {cp.weather.provider || "live"}
+                          </span>
+                          {cp.weather.estimated_snow_from_liquid ? (
+                            <span className="text-[10px] text-amber-700">10:1 snow est.</span>
+                          ) : (
+                            <span className="text-[10px] text-emerald-700">Direct forecast</span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                          UNAVAILABLE
+                        </span>
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <RiskBadge level={cp.risk_level} />
                     </td>
-                    <td className="max-w-xs px-4 py-3 text-slate-600 leading-relaxed">
+                    <td className="min-w-[220px] max-w-xs px-4 py-3 text-slate-600 leading-relaxed">
                       {cp.risk_explanation}
                     </td>
                   </tr>

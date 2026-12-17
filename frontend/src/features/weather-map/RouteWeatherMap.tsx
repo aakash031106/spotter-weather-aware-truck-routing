@@ -11,6 +11,8 @@ import type {
 import { RISK_CONFIG, ROUTE_COLORS, formatEta } from "../../utils/formatters";
 import { RiskBadge } from "../../components/RiskBadge";
 
+type WeatherLayerMode = "risk" | "wind" | "rain" | "snow";
+
 interface RouteWeatherMapProps {
   data: RoutePlanResponse;
   selectedRouteId: string;
@@ -19,24 +21,61 @@ interface RouteWeatherMapProps {
   onSelectCheckpoint: (idx: number) => void;
 }
 
-function intensityToRgba(risk: RiskLevel, intensity: number, alpha: number): string {
-  switch (risk) {
+function getLayerPointStyle(
+  pt: HeatmapPoint,
+  mode: WeatherLayerMode
+): { colorRgb: string; normalizedIntensity: number } {
+  if (!pt.forecast_available) {
+    return { colorRgb: "100, 116, 139", normalizedIntensity: 0.25 };
+  }
+
+  if (mode === "wind") {
+    const w = pt.wind_mph ?? 0;
+    const norm = Math.min(1, Math.max(0.12, w / 55));
+    if (w >= 55) return { colorRgb: "126, 34, 206", normalizedIntensity: 0.95 };
+    if (w >= 45) return { colorRgb: "239, 68, 68", normalizedIntensity: 0.85 };
+    if (w >= 35) return { colorRgb: "249, 115, 22", normalizedIntensity: 0.7 };
+    if (w >= 25) return { colorRgb: "245, 158, 11", normalizedIntensity: 0.52 };
+    return { colorRgb: "14, 165, 233", normalizedIntensity: norm };
+  }
+
+  if (mode === "rain") {
+    const r = pt.rain_in_hr ?? 0;
+    const norm = Math.min(1, Math.max(0.1, r / 1.0));
+    if (r > 1.0) return { colorRgb: "126, 34, 206", normalizedIntensity: 0.95 };
+    if (r >= 0.5) return { colorRgb: "239, 68, 68", normalizedIntensity: 0.85 };
+    if (r >= 0.25) return { colorRgb: "249, 115, 22", normalizedIntensity: 0.68 };
+    if (r >= 0.1) return { colorRgb: "245, 158, 11", normalizedIntensity: 0.5 };
+    return { colorRgb: "56, 189, 248", normalizedIntensity: Math.max(0.12, norm) };
+  }
+
+  if (mode === "snow") {
+    const s = pt.snow_in_hr ?? 0;
+    const norm = Math.min(1, Math.max(0.1, s / 3.0));
+    if (s > 3.0) return { colorRgb: "126, 34, 206", normalizedIntensity: 0.95 };
+    if (s >= 2.0) return { colorRgb: "239, 68, 68", normalizedIntensity: 0.85 };
+    if (s >= 1.0) return { colorRgb: "249, 115, 22", normalizedIntensity: 0.68 };
+    if (s >= 0.5) return { colorRgb: "245, 158, 11", normalizedIntensity: 0.5 };
+    return { colorRgb: "99, 102, 241", normalizedIntensity: Math.max(0.12, norm) };
+  }
+
+  // Combined overall risk mode
+  switch (pt.risk_level) {
     case "NO_TRAVEL":
-      return `rgba(126, 34, 206, ${alpha})`;
+      return { colorRgb: "126, 34, 206", normalizedIntensity: pt.intensity };
     case "SEVERE":
-      return `rgba(239, 68, 68, ${alpha})`;
+      return { colorRgb: "239, 68, 68", normalizedIntensity: pt.intensity };
     case "HIGH":
-      return `rgba(249, 115, 22, ${alpha})`;
+      return { colorRgb: "249, 115, 22", normalizedIntensity: pt.intensity };
     case "MODERATE":
-      return `rgba(245, 158, 11, ${alpha})`;
+      return { colorRgb: "245, 158, 11", normalizedIntensity: pt.intensity };
     case "UNKNOWN":
-      return `rgba(100, 116, 139, ${alpha * 0.7})`;
-    default: {
-      if (intensity > 0.35) {
-        return `rgba(245, 158, 11, ${alpha * 0.75})`;
-      }
-      return `rgba(16, 185, 129, ${alpha * 0.65})`;
-    }
+      return { colorRgb: "100, 116, 139", normalizedIntensity: 0.25 };
+    default:
+      return {
+        colorRgb: pt.intensity > 0.35 ? "245, 158, 11" : "16, 185, 129",
+        normalizedIntensity: pt.intensity,
+      };
   }
 }
 
@@ -44,10 +83,12 @@ class CorridorHeatmapLayer extends L.Layer {
   private canvas: HTMLCanvasElement | null = null;
   private points: HeatmapPoint[] = [];
   private visible = true;
+  private layerMode: WeatherLayerMode = "risk";
 
-  setData(points: HeatmapPoint[], visible: boolean) {
+  setData(points: HeatmapPoint[], visible: boolean, layerMode: WeatherLayerMode) {
     this.points = points;
     this.visible = visible;
+    this.layerMode = layerMode;
     this.redraw();
   }
 
@@ -108,6 +149,7 @@ class CorridorHeatmapLayer extends L.Layer {
         continue;
       }
 
+      const { colorRgb, normalizedIntensity } = getLayerPointStyle(pt, this.layerMode);
       const grad = ctx.createRadialGradient(
         containerPt.x,
         containerPt.y,
@@ -116,10 +158,10 @@ class CorridorHeatmapLayer extends L.Layer {
         containerPt.y,
         radius
       );
-      const coreAlpha = Math.min(0.75, 0.3 + pt.intensity * 0.42);
-      grad.addColorStop(0, intensityToRgba(pt.risk_level, pt.intensity, coreAlpha));
-      grad.addColorStop(0.55, intensityToRgba(pt.risk_level, pt.intensity, coreAlpha * 0.45));
-      grad.addColorStop(1, intensityToRgba(pt.risk_level, pt.intensity, 0));
+      const coreAlpha = Math.min(0.75, 0.28 + normalizedIntensity * 0.45);
+      grad.addColorStop(0, `rgba(${colorRgb}, ${coreAlpha})`);
+      grad.addColorStop(0.55, `rgba(${colorRgb}, ${coreAlpha * 0.45})`);
+      grad.addColorStop(1, `rgba(${colorRgb}, 0)`);
 
       ctx.fillStyle = grad;
       ctx.beginPath();
@@ -136,12 +178,18 @@ function buildCheckpointPopupHtml(
   const cfg = RISK_CONFIG[cp.risk_level] ?? RISK_CONFIG.UNKNOWN;
   const wind = cp.weather.wind_mph !== null ? `${cp.weather.wind_mph.toFixed(1)} mph` : "N/A";
   const rain = cp.weather.rain_in_hr !== null ? `${cp.weather.rain_in_hr.toFixed(2)} in/hr` : "N/A";
-  const snow = cp.weather.snow_in_hr !== null ? `${cp.weather.snow_in_hr.toFixed(2)} in/hr` : "N/A";
+  const snow =
+    cp.weather.snow_in_hr !== null
+      ? `${cp.weather.snow_in_hr.toFixed(2)} in/hr${cp.weather.estimated_snow_from_liquid ? " (Est.)" : ""}`
+      : "N/A";
   const temp =
     cp.weather.temperature_f !== null ? `${cp.weather.temperature_f.toFixed(0)} °F` : "N/A";
+  const srcLabel = cp.weather.forecast_available
+    ? `${cp.weather.provider || "live"}${cp.weather.estimated_snow_from_liquid ? " (10:1 snow est.)" : ""}`
+    : "Unavailable";
 
   return `
-    <div style="min-width: 220px; font-size: 12px; color: #0f172a;">
+    <div style="min-width: 230px; font-size: 12px; color: #0f172a;">
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
         <strong>Checkpoint #${cp.index} (${cp.distance_miles.toFixed(1)} mi)</strong>
         <span style="padding:2px 8px; border-radius:9999px; font-size:11px; font-weight:600; background:${cfg.color}20; color:${cfg.color}; border:1px solid ${cfg.color}50;">
@@ -151,6 +199,7 @@ function buildCheckpointPopupHtml(
       <div style="color:#475569; margin-bottom:6px;">
         <div><strong>Route:</strong> ${route.name}</div>
         <div><strong>ETA:</strong> ${formatEta(cp.eta_iso)}</div>
+        <div><strong>Source:</strong> ${srcLabel}</div>
       </div>
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px; background:#f8fafc; padding:6px; border-radius:6px; margin-bottom:6px;">
         <div>Wind: <strong>${wind}</strong></div>
@@ -182,17 +231,16 @@ export function RouteWeatherMap({
   const [isPlaying, setIsPlaying] = useState(false);
   const [showHeatmap, setShowHeatmap] = useState(true);
   const [heatmapSelectedOnly, setHeatmapSelectedOnly] = useState(false);
+  const [layerMode, setLayerMode] = useState<WeatherLayerMode>("risk");
 
   const frames = data.heatmap_timeline.frames;
   const activeFrame: HeatmapFrame | undefined = frames[hourOffset] ?? frames[0];
 
-  // Reset slider when a new route plan is generated
   useEffect(() => {
     setHourOffset(0);
     setIsPlaying(false);
   }, [data.metadata.generated_at_utc]);
 
-  // Play/pause 0..48h animation
   useEffect(() => {
     if (!isPlaying || frames.length === 0) return;
     const timer = window.setInterval(() => {
@@ -201,7 +249,6 @@ export function RouteWeatherMap({
     return () => window.clearInterval(timer);
   }, [isPlaying, frames.length]);
 
-  // Initialize Leaflet map once
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
 
@@ -235,7 +282,6 @@ export function RouteWeatherMap({
     };
   }, []);
 
-  // Render routes, origin/dest pins, and selected route checkpoints
   useEffect(() => {
     const map = mapRef.current;
     const routeGroup = routeLayerRef.current;
@@ -248,7 +294,6 @@ export function RouteWeatherMap({
 
     const bounds = L.latLngBounds([]);
 
-    // Draw unselected routes first so selected route renders cleanly on top
     const ordered = [
       ...data.routes.filter((r) => r.id !== selectedRouteId),
       ...data.routes.filter((r) => r.id === selectedRouteId),
@@ -285,7 +330,6 @@ export function RouteWeatherMap({
       }
     });
 
-    // Origin & destination markers
     const originIcon = L.divIcon({
       className: "custom-endpoint-pin",
       html: `<div style="background:#0B323A;color:#fff;width:26px;height:26px;border-radius:9999px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.35);">O</div>`,
@@ -306,7 +350,6 @@ export function RouteWeatherMap({
       .bindPopup(`<strong>Destination</strong><br/>${data.destination.display_name}`)
       .addTo(markerGroup);
 
-    // Checkpoint markers for the selected route
     const selectedRoute =
       data.routes.find((r) => r.id === selectedRouteId) ?? data.routes[0];
     if (selectedRoute) {
@@ -327,7 +370,6 @@ export function RouteWeatherMap({
       });
     }
 
-    // Fit map bounds only when a new search dataset loads
     const datasetKey = `${data.origin.lat},${data.origin.lon}->${data.destination.lat},${data.destination.lon}:${data.metadata.generated_at_utc}`;
     if (lastDatasetKeyRef.current !== datasetKey && bounds.isValid()) {
       map.fitBounds(bounds, { padding: [36, 36] });
@@ -335,7 +377,6 @@ export function RouteWeatherMap({
     }
   }, [data, selectedRouteId, selectedCheckpointIdx, onSelectRoute, onSelectCheckpoint]);
 
-  // Open popup when a checkpoint is selected from table
   useEffect(() => {
     if (selectedCheckpointIdx === null) return;
     const marker = checkpointMarkersByIdxRef.current.get(selectedCheckpointIdx);
@@ -344,7 +385,6 @@ export function RouteWeatherMap({
     }
   }, [selectedCheckpointIdx]);
 
-  // Update heatmap canvas whenever slider hour, toggle, or route selection changes
   const filteredHeatmapPoints = useMemo(() => {
     if (!activeFrame) return [];
     if (!heatmapSelectedOnly) return activeFrame.points;
@@ -352,26 +392,32 @@ export function RouteWeatherMap({
   }, [activeFrame, heatmapSelectedOnly, selectedRouteId]);
 
   useEffect(() => {
-    heatmapLayerRef.current?.setData(filteredHeatmapPoints, showHeatmap);
-  }, [filteredHeatmapPoints, showHeatmap]);
+    heatmapLayerRef.current?.setData(filteredHeatmapPoints, showHeatmap, layerMode);
+  }, [filteredHeatmapPoints, showHeatmap, layerMode]);
 
-  // Compute live summary stats for the active slider hour
   const frameStats = useMemo(() => {
     if (filteredHeatmapPoints.length === 0) {
-      return { maxWind: null as number | null, maxPrecip: null as number | null };
+      return {
+        maxWind: null as number | null,
+        maxRain: null as number | null,
+        maxSnow: null as number | null,
+      };
     }
     let maxWind: number | null = null;
-    let maxPrecip: number | null = null;
+    let maxRain: number | null = null;
+    let maxSnow: number | null = null;
     for (const pt of filteredHeatmapPoints) {
       if (pt.wind_mph !== null && (maxWind === null || pt.wind_mph > maxWind)) {
         maxWind = pt.wind_mph;
       }
-      const p = (pt.rain_in_hr ?? 0) + (pt.snow_in_hr ?? 0);
-      if (pt.rain_in_hr !== null || pt.snow_in_hr !== null) {
-        if (maxPrecip === null || p > maxPrecip) maxPrecip = p;
+      if (pt.rain_in_hr !== null && (maxRain === null || pt.rain_in_hr > maxRain)) {
+        maxRain = pt.rain_in_hr;
+      }
+      if (pt.snow_in_hr !== null && (maxSnow === null || pt.snow_in_hr > maxSnow)) {
+        maxSnow = pt.snow_in_hr;
       }
     }
-    return { maxWind, maxPrecip };
+    return { maxWind, maxRain, maxSnow };
   }, [filteredHeatmapPoints]);
 
   return (
@@ -386,11 +432,41 @@ export function RouteWeatherMap({
             Interactive Corridor Map &amp; 48-Hour Weather Heatmap
           </h3>
           <p className="text-xs text-slate-500">
-            Click any route line or checkpoint pin to inspect ETA weather risk
+            Pins show ETA-matched checkpoint risk · Heatmap scrubs hourly weather across 0–48h
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Weather Layer Mode Switcher */}
+          <div
+            className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs"
+            role="group"
+            aria-label="Weather heatmap layer"
+          >
+            {(
+              [
+                { key: "risk", label: "Overall Risk" },
+                { key: "wind", label: "Wind" },
+                { key: "rain", label: "Rain" },
+                { key: "snow", label: "Snow" },
+              ] as { key: WeatherLayerMode; label: string }[]
+            ).map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                disabled={!showHeatmap}
+                onClick={() => setLayerMode(opt.key)}
+                className={`rounded-md px-2 py-1 font-medium transition disabled:opacity-50 ${
+                  layerMode === opt.key
+                    ? "bg-white text-spotter-900 shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
           <button
             type="button"
             onClick={() => setShowHeatmap((v) => !v)}
@@ -421,15 +497,21 @@ export function RouteWeatherMap({
       </div>
 
       {/* Map canvas */}
-      <div className="relative h-[420px] sm:h-[480px] w-full">
+      <div className="relative h-[400px] sm:h-[480px] w-full">
         <div ref={mapContainerRef} className="h-full w-full" />
 
         {/* Floating Risk Legend */}
-        <div className="pointer-events-auto absolute bottom-3 left-3 z-[400] rounded-lg border border-slate-200/90 bg-white/95 px-3 py-2 shadow-md backdrop-blur-sm">
+        <div className="pointer-events-auto absolute bottom-3 left-3 z-[400] max-w-[calc(100%-24px)] rounded-lg border border-slate-200/90 bg-white/95 px-3 py-2 shadow-md backdrop-blur-sm">
           <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-            Weather Risk Legend
+            {layerMode === "wind"
+              ? "Wind Intensity (mph)"
+              : layerMode === "rain"
+              ? "Rain Intensity (in/hr)"
+              : layerMode === "snow"
+              ? "Snow Intensity (in/hr)"
+              : "Weather Risk Legend"}
           </div>
-          <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-700">
+          <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-[10px] sm:text-[11px] text-slate-700">
             {(["LOW", "MODERATE", "HIGH", "SEVERE", "NO_TRAVEL", "UNKNOWN"] as RiskLevel[]).map(
               (lvl) => (
                 <span key={lvl} className="inline-flex items-center gap-1">
@@ -516,20 +598,26 @@ export function RouteWeatherMap({
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-3 text-xs text-slate-700 tabular-nums">
+          <div className="grid grid-cols-2 sm:flex shrink-0 items-center gap-2 text-xs text-slate-700 tabular-nums">
             <div className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5">
-              <span className="block text-[10px] text-slate-500">Peak Corridor Wind</span>
+              <span className="block text-[10px] text-slate-500">Max Wind</span>
               <span className="font-semibold">
                 {frameStats.maxWind !== null ? `${frameStats.maxWind.toFixed(1)} mph` : "N/A"}
               </span>
             </div>
             <div className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5">
-              <span className="block text-[10px] text-slate-500">Peak Precip Rate</span>
+              <span className="block text-[10px] text-slate-500">Max Rain</span>
               <span className="font-semibold">
-                {frameStats.maxPrecip !== null ? `${frameStats.maxPrecip.toFixed(2)} in/hr` : "N/A"}
+                {frameStats.maxRain !== null ? `${frameStats.maxRain.toFixed(2)} in/hr` : "N/A"}
               </span>
             </div>
-            <div className="hidden rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 sm:block">
+            <div className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5">
+              <span className="block text-[10px] text-slate-500">Max Snow</span>
+              <span className="font-semibold">
+                {frameStats.maxSnow !== null ? `${frameStats.maxSnow.toFixed(2)} in/hr` : "N/A"}
+              </span>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5">
               <span className="block text-[10px] text-slate-500">Forecast Pts</span>
               <span className="font-semibold">
                 {activeFrame ? `${activeFrame.available_points}/${activeFrame.total_points}` : "0"}

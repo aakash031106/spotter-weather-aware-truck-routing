@@ -41,7 +41,7 @@ Base URL (local): `http://localhost:8000/api`
   - `search_id`: Persisted DB record ID.
   - `origin`, `destination`: Resolved coordinates & display names.
   - `recommendation`: `{ recommended_route_id, all_routes_unsafe, headline, reason, ranked_route_ids }`.
-  - `routes[]`: Up to 3 evaluated routes with `geometry` (`[lat, lon][]`), `distance_miles`, `duration_minutes`, `eta_arrival_utc`, `risk_summary`, `checkpoints[]`, `rank`, `is_recommended`, `recommendation_reason`.
+  - `routes[]`: Up to 3 evaluated routes with `geometry` (`[lat, lon][]`), `alternative_strategy` (`osrm_direct` or `osrm_via_waypoint`), `distance_miles`, `duration_minutes`, `eta_arrival_utc`, `risk_summary`, `checkpoints[]`, `rank`, `is_recommended`, `recommendation_reason`.
   - `heatmap_timeline`: `{ base_time_utc, max_hours: 48, frames: [{ hour_offset, timestamp_utc, available_points, total_points, peak_risk, points[] }] }`.
   - `metadata`: `{ weather_providers, routing_provider, notes, generated_at_utc }`.
 

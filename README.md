@@ -18,7 +18,8 @@ Long-haul trucking safety depends not only on current weather at the origin, but
 - **Resilient Multi-Provider Weather Pipeline**: Batched **Open-Meteo** forecasts (primary) with automatic fallback to **US National Weather Service (`api.weather.gov`)** and **MET Norway (`api.met.no`)**, plus explicit `UNKNOWN` classification when forecasts are unavailable.
 - **Spotter AI Risk & Load Override Engine**: Evaluates wind, rain, snow, and truck load thresholds (>30,000 lb and >40,000 lb escalations) with full per-checkpoint explanations.
 - **Lexicographic Route Recommendation**: Ranks routes strictly by (1) fewest `SEVERE` miles, (2) fewest `HIGH` miles, (3) lowest average risk score, (4) shortest travel time—while gating out `NO TRAVEL` corridors.
-- **Interactive Corridor Map & 0–48h Weather Heatmap**: Leaflet map with color-coded routes, risk checkpoint pins, popups, and a high-DPI Canvas weather heatmap driven by a live 0–48 hour play/scrub forecast slider.
+- **Interactive Corridor Map & 0–48h Weather Heatmap**: Leaflet map with color-coded routes, risk checkpoint pins, popups, and a high-DPI Canvas weather heatmap (switchable between Overall Risk, Wind, Rain, and Snow layers) driven by a live 0–48 hour play/scrub forecast slider.
+- **Weather-Data & Route Provenance Transparency**: Displays per-route forecast coverage (%), unknown-weather mileage, `Provisional` warnings when coverage is incomplete, `Via-Waypoint` corridor strategy badges, and `ESTIMATED` tags for 10:1 snow-to-liquid MET Norway fallback values.
 - **Recent Dispatch History**: Persists route analyses in SQLite (local) or PostgreSQL (production) for one-click recall.
 
 ---
@@ -31,7 +32,7 @@ Long-haul trucking safety depends not only on current weather at the origin, but
 | **Backend** | Python 3.11, Django 5.2, Django REST Framework, WhiteNoise, Gunicorn, `requests` |
 | **Database** | SQLite (local development), PostgreSQL via `dj-database-url` + `psycopg` (production) |
 | **APIs** | Photon / Nominatim (Geocoding), OSRM (Routing), Open-Meteo / US NWS / MET Norway (Weather) |
-| **Testing** | `pytest` + `pytest-django` (57 backend tests), Vitest + Testing Library + ESLint + TypeScript |
+| **Testing** | `pytest` + `pytest-django` (59 backend tests), Vitest + Testing Library (6 frontend tests) + ESLint + TypeScript |
 
 ---
 
@@ -134,7 +135,7 @@ Open `http://localhost:5173` in your browser.
 ## 12. Testing Instructions
 
 ```bash
-# Backend unit & integration tests (57 tests)
+# Backend unit & integration tests (59 tests)
 cd backend
 .venv/Scripts/python.exe -m pytest
 
