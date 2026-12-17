@@ -60,15 +60,19 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for detailed component diagrams and dat
 
 ---
 
-## 5. Screenshots & Walkthrough
+## 5. Live Deployment, Repository & Walkthrough
 
-- Live interactive views include:
+- **Live Web App**: https://spotter-routing-web-ff77.onrender.com
+- **Live Backend API**: https://spotter-routing-api-n3bz.onrender.com/api/health/
+- **GitHub Repository**: https://github.com/aakash031106/spotter-weather-aware-truck-routing
+- **Loom Walkthrough Script**: [LOOM_WALKTHROUGH.md](./LOOM_WALKTHROUGH.md)
+
+Live interactive views include:
   - Dispatch Route & Load Parameter Sidebar + Recent Searches
   - Top Recommendation / NO TRAVEL Hold Banner
   - 3-Column Route Comparison Cards
   - Interactive Leaflet Corridor Map with 0–48h Weather Heatmap Slider
   - Filterable Checkpoint Weather & ETA Log Table
-- See [LOOM_WALKTHROUGH.md](./LOOM_WALKTHROUGH.md) for the step-by-step demonstration guide.
 
 ---
 

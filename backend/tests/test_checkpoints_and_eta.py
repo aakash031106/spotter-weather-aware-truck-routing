@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 import pytest
 
 from routing.checkpoints import METERS_PER_MILE, generate_route_checkpoints
+from routing.service import _extract_corridor_summary
 from weather.service import HourlyWeatherPoint, PointForecastSeries, lookup_weather_at_time
 
 
@@ -114,3 +115,8 @@ def test_weather_lookup_respects_forecast_horizon() -> None:
     missing, avail_future = lookup_weather_at_time(fmap, 41.8781, -87.514, "2027-01-15T13:00:00Z")
     assert avail_future is False
     assert missing is None
+
+
+def test_corridor_summary_deduplicates_repeated_highway_names() -> None:
+    raw = {"legs": [{"summary": "Dwight D. Eisenhower Highway, Dwight D. Eisenhower Highway"}]}
+    assert _extract_corridor_summary(raw) == "Dwight D. Eisenhower Highway"

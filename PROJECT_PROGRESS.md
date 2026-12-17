@@ -6,19 +6,20 @@
 - **Phase 3 — Foundation**: Completed (Django 5.2 + DRF backend & Vite + React + TypeScript + Tailwind frontend scaffolded)
 - **Phase 4 — Core Engine**: Completed (Geocoding, OSRM 3-route + via-waypoint fallback, step-accurate ETA checkpoints, Open-Meteo + US NWS + MET Norway weather pipeline, exact risk/load classifier, Voronoi mileage aggregation, lexicographic ranker, 0–48h heatmap timeline)
 - **Phase 5 — UI**: Completed (Dispatch form, recent history, recommendation banner, 3 route cards, Leaflet map + custom Canvas weather heatmap + 0–48h slider, checkpoint log table, risk rules modal)
-- **Phase 6 — Testing**: In progress (57 backend pytest tests passing; frontend Vitest/ESLint/Build running)
+- **Phase 6 — Testing**: Completed (57/57 backend pytest tests passing; 5/5 frontend Vitest tests passing; ESLint, TypeScript `tsc -b`, and Vite production build passing)
 - **Phase 7 — Documentation**: Completed (`README.md`, `ARCHITECTURE.md`, `API_DOCUMENTATION.md`, `TESTING.md`, `DEPLOYMENT.md`, `LOOM_WALKTHROUGH.md`)
-- **Phase 8 — GitHub**: Pending
-- **Phase 9 — Deployment**: Pending (`render.yaml` Blueprint ready)
-- **Phase 10 — Demo / Loom**: Script prepared (`LOOM_WALKTHROUGH.md`); recording requires user presence
-- **Phase 11 — Final Audit**: Pending
-- **Phase 12 — Submission**: Pending
+- **Phase 8 — GitHub**: Completed (`https://github.com/aakash031106/spotter-weather-aware-truck-routing`, branch `main`)
+- **Phase 9 — Deployment**: Completed on Render (`spotter-routing-web-ff77.onrender.com`, `spotter-routing-api-n3bz.onrender.com`, PostgreSQL `spotter-routing-db`)
+- **Phase 10 — Demo / Loom**: Narration script & setup complete in `LOOM_WALKTHROUGH.md`; video recording requires user's physical Loom recording action
+- **Phase 11 — Final Audit**: Completed (verified 3-route generation, 10/25/50-mile spacing, step-accurate ETA weather matching, load overrides, strict lexicographic ranking, `NO TRAVEL` handling, CORS, DB persistence)
+- **Phase 12 — Submission**: Ready for user Loom recording & final submission confirmation
 
-## API Integration Status
-- **Geocoding**: Photon primary + Nominatim fallback (verified live)
-- **Routing**: OSRM `alternatives=3` + perpendicular via-waypoint OSRM fallback (verified live: 3 routes returned for Chicago → Detroit)
-- **Weather**: Open-Meteo batched primary + US NWS (`api.weather.gov`) + MET Norway (`api.met.no`) fallback (verified live: NWS + MET Norway automatically recovered when local IP hit Open-Meteo daily quota)
+## Live Links & Artifacts
+- **GitHub Repository**: `https://github.com/aakash031106/spotter-weather-aware-truck-routing`
+- **Live Frontend App**: `https://spotter-routing-web-ff77.onrender.com`
+- **Live Backend API**: `https://spotter-routing-api-n3bz.onrender.com/api/health/`
+- **Loom Script**: `LOOM_WALKTHROUGH.md` (no Loom URL created yet; requires user's manual screen recording)
 
-## Test Status
-- Backend `pytest`: **57/57 passed**
-- Frontend `vitest`: **4/4 passed** (lint & build completing)
+## Remaining User Actions (External Authorization / Physical Presence)
+1. Record and upload the 5–10 minute Loom walkthrough using `LOOM_WALKTHROUGH.md` and the live URL `https://spotter-routing-web-ff77.onrender.com`.
+2. Review the submission package and submit with your Loom URL.

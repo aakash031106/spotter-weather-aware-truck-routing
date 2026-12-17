@@ -34,12 +34,16 @@ class NormalizedRoute:
 
 def _extract_corridor_summary(raw_route: dict[str, Any]) -> str:
     legs = raw_route.get("legs") or []
-    summaries = [str(leg.get("summary", "")).strip() for leg in legs if leg.get("summary")]
-    if summaries:
-        joined = " / ".join(dict.fromkeys(summaries))
-        if joined:
-            return joined
-    return "Highway Corridor"
+    parts: list[str] = []
+    for leg in legs:
+        summary = str(leg.get("summary", "")).strip()
+        if not summary:
+            continue
+        for token in summary.split(","):
+            cleaned = token.strip()
+            if cleaned and cleaned not in parts:
+                parts.append(cleaned)
+    return ", ".join(parts) if parts else "Highway Corridor"
 
 
 def _downsample_latlon(coords_lonlat: list[list[float]], max_points: int = 350) -> list[list[float]]:
